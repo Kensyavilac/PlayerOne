@@ -14,6 +14,7 @@ public class FrmEditarUsuario extends javax.swing.JFrame {
     private Usuario usuario;
     public FrmEditarUsuario() {
         initComponents();
+        btnCancelar.addActionListener(e -> dispose());
         setLocationRelativeTo(null);
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
     }
