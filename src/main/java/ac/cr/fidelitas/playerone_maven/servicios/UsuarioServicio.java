@@ -86,7 +86,7 @@ public class UsuarioServicio {
 
         if (usuario.getRol() == null
                 || (!usuario.getRol().equals("ADMIN")
-                && !usuario.getRol().equals("USER"))) {
+                && !usuario.getRol().equals("USUARIO"))) {
             throw new IllegalArgumentException(
                     "El rol seleccionado no es válido.");
         }
