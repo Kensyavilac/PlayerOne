@@ -189,42 +189,44 @@ public class FrmVentas extends JFrame {
     }
 
     private void cargarProductos() {
+        SwingWorker<List<Producto>, Void> trabajador =
+                new SwingWorker<List<Producto>, Void>() {
+            @Override
+            protected List<Producto> doInBackground() throws Exception {
+                return productoServicio.listarOBuscar("");
+            }
 
-        try {
+            @Override
+            protected void done() {
+                try {
+                    List<Producto> lista = get();
+                    cmbProductos.removeAllItems();
+                    productosDisponibles.clear();
 
-            List<Producto> lista =
-                    productoServicio.listarOBuscar("");
+                    for (Producto producto : lista) {
+                        if (producto.isActivo() && producto.getStock() > 0) {
+                            cmbProductos.addItem(producto);
+                            productosDisponibles.put(
+                                    producto.getIdProducto(), producto);
+                        }
+                    }
 
-            cmbProductos.removeAllItems();
-            productosDisponibles.clear();
-
-            for (Producto producto : lista) {
-
-                if (producto.isActivo()
-                        && producto.getStock() > 0) {
-
-                    cmbProductos.addItem(producto);
-
-                    productosDisponibles.put(
-                            producto.getIdProducto(),
-                            producto);
+                    if (cmbProductos.getItemCount() == 0) {
+                        JOptionPane.showMessageDialog(FrmVentas.this,
+                                "No hay productos activos con existencias disponibles.");
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    ex.printStackTrace();
+                    JOptionPane.showMessageDialog(FrmVentas.this,
+                            "No fue posible cargar los productos. Intente nuevamente.",
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
                 }
             }
-
-            if (cmbProductos.getItemCount() == 0) {
-
-                JOptionPane.showMessageDialog(this,
-                        "No hay productos activos con existencias disponibles.");
-            }
-
-        } catch (SQLException ex) {
-
-            JOptionPane.showMessageDialog(this,
-                    "Error al cargar productos: "
-                    + ex.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE);
-        }
+        };
+        trabajador.execute();
     }
 
     private void agregarProducto() {
