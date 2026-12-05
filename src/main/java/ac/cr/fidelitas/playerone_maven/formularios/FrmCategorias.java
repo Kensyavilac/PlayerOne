@@ -251,93 +251,101 @@ private void cargarCategorias() {
                 return null;
             }
 
-            @Override
-            protected void done() {
-                try {
-                    get();
+@Override
+protected void done() {
+    boolean recargar = false;
 
-                    JOptionPane.showMessageDialog(
-                            FrmCategorias.this,
-                            mensajeExito
-                    );
+    try {
+        get();
 
-                    if (limpiarDespues) {
-                        limpiar();
-                    }
+        JOptionPane.showMessageDialog(
+                FrmCategorias.this,
+                mensajeExito
+        );
 
-                    cargarCategorias();
+        if (limpiarDespues) {
+            limpiar();
+        }
 
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    mostrarError(ex);
+        recargar = true;
 
-                } catch (ExecutionException ex) {
-                    mostrarError(ex);
+    } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+        mostrarError(ex);
 
-                } finally {
-                    trabajando = false;
-                    cambiarEstadoBotones(true);
-                }
-            }
+    } catch (ExecutionException ex) {
+        mostrarError(ex);
+
+    } finally {
+        trabajando = false;
+        cambiarEstadoBotones(true);
+    }
+
+    if (recargar) {
+        cargarCategorias();
+    }
+}
+
         };
 
         trabajador.execute();
     }
 
-    private void registrar() {
+    
+private void registrar() {
+    Categoria categoria = obtenerDatos();
+
+    ejecutarOperacion(
+            "Categoría registrada correctamente.",
+            () -> servicio.insertar(categoria),
+            true
+    );
+}
+
+  
+private void actualizar() {
+    if (idSeleccionado <= 0) {
+        JOptionPane.showMessageDialog(this,
+                "Seleccione una categoría de la tabla.");
+        return;
+    }
+
+    Categoria categoria = obtenerDatos();
+    categoria.setIdCategoria(idSeleccionado);
+
+    ejecutarOperacion(
+            "Categoría actualizada correctamente.",
+            () -> servicio.actualizar(categoria),
+            true
+    );
+}
+
+
+  
+private void eliminar() {
+    if (idSeleccionado <= 0) {
+        JOptionPane.showMessageDialog(this,
+                "Seleccione una categoría de la tabla.");
+        return;
+    }
+
+    int confirmacion = JOptionPane.showConfirmDialog(
+            this,
+            "¿Está seguro de eliminar esta categoría?",
+            "Confirmar eliminación",
+            JOptionPane.YES_NO_OPTION);
+
+    if (confirmacion == JOptionPane.YES_OPTION) {
+        int id = idSeleccionado;
+
         ejecutarOperacion(
-                "Categoría registrada correctamente.",
-                () -> servicio.insertar(obtenerDatos()),
+                "Categoría eliminada correctamente.",
+                () -> servicio.eliminar(id),
                 true
         );
     }
+}
 
-    private void actualizar() {
-        if (idSeleccionado <= 0) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Seleccione una categoría de la tabla."
-            );
-            return;
-        }
-
-        ejecutarOperacion(
-                "Categoría actualizada correctamente.",
-                () -> {
-                    Categoria c = obtenerDatos();
-                    c.setIdCategoria(idSeleccionado);
-                    servicio.actualizar(c);
-                },
-                true
-        );
-    }
-
-    private void eliminar() {
-        if (idSeleccionado <= 0) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Seleccione una categoría de la tabla."
-            );
-            return;
-        }
-
-        int confirmacion = JOptionPane.showConfirmDialog(
-                this,
-                "¿Está seguro de eliminar esta categoría?",
-                "Confirmar eliminación",
-                JOptionPane.YES_NO_OPTION
-        );
-
-        if (confirmacion == JOptionPane.YES_OPTION) {
-            int id = idSeleccionado;
-
-            ejecutarOperacion(
-                    "Categoría eliminada correctamente.",
-                    () -> servicio.eliminar(id),
-                    true
-            );
-        }
-    }
 
     private void limpiar() {
         idSeleccionado = 0;
