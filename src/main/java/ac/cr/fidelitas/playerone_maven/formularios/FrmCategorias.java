@@ -121,65 +121,66 @@ public class FrmCategorias extends JFrame {
         btnLimpiar.setEnabled(habilitados);
     }
 
-    private void cargarCategorias() {
+   
+private void cargarCategorias() {
+    if (trabajando) {
+        return;
+    }
 
-        if (trabajando) {
-            return;
+    trabajando = true;
+    cambiarEstadoBotones(false);
+
+    String filtro = txtBuscar.getText();
+
+    SwingWorker<List<Categoria>, Void> worker =
+            new SwingWorker<List<Categoria>, Void>() {
+
+        @Override
+        protected List<Categoria> doInBackground() throws Exception {
+            return servicio.listarOBuscar(filtro);
         }
 
-        trabajando = true;
-        cambiarEstadoBotones(false);
+        @Override
+        protected void done() {
+            try {
+                List<Categoria> categorias = get();
 
-        SwingWorker<List<Categoria>, Void> trabajador =
-                new SwingWorker<List<Categoria>, Void>() {
+                modelo.setRowCount(0);
 
-            @Override
-            protected List<Categoria> doInBackground() throws Exception {
-                return servicio.listarOBuscar(txtBuscar.getText());
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    List<Categoria> categorias = get();
-
-                    modelo.setRowCount(0);
-
-                    for (Categoria c : categorias) {
-                        modelo.addRow(new Object[]{
-                            c.getIdCategoria(),
-                            c.getNombre(),
-                            c.getDescripcion(),
-                            c.isActivo() ? "Sí" : "No"
-                        });
-                    }
-
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    ex.printStackTrace();
-
-                    JOptionPane.showMessageDialog(
-                            FrmCategorias.this,
-                            "No fue posible cargar las categorías"
-                    );
-
-                } catch (ExecutionException ex) {
-                    ex.getCause().printStackTrace();
-
-                    JOptionPane.showMessageDialog(
-                            FrmCategorias.this,
-                            "No fue posible cargar las categorías"
-                    );
-
-                } finally {
-                    trabajando = false;
-                    cambiarEstadoBotones(true);
+                for (Categoria c : categorias) {
+                    modelo.addRow(new Object[]{
+                        c.getIdCategoria(),
+                        c.getNombre(),
+                        c.getDescripcion(),
+                        c.isActivo() ? "Sí" : "No"
+                    });
                 }
-            }
-        };
 
-        trabajador.execute();
-    }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                ex.printStackTrace();
+                JOptionPane.showMessageDialog(
+                        FrmCategorias.this,
+                        "No fue posible cargar las categorías"
+                );
+
+            } catch (ExecutionException ex) {
+                ex.getCause().printStackTrace();
+                JOptionPane.showMessageDialog(
+                        FrmCategorias.this,
+                        "No fue posible cargar las categorías"
+                );
+
+            } finally {
+                trabajando = false;
+                cambiarEstadoBotones(true);
+            }
+        }
+    };
+
+    worker.execute();
+}
+
 
     private void seleccionarCategoria() {
         int fila = tabla.getSelectedRow();
