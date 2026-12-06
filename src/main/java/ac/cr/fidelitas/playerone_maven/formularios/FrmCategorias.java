@@ -1,14 +1,10 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 
 package ac.cr.fidelitas.playerone_maven.formularios;
 
 import ac.cr.fidelitas.playerone_maven.dominio.Categoria;
 import ac.cr.fidelitas.playerone_maven.servicios.CategoriaServicio;
-import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -24,7 +20,14 @@ public class FrmCategorias extends JFrame {
     private JTextArea txtDescripcion;
     private JCheckBox chkActivo;
 
+    private JButton btnBuscar;
+    private JButton btnRegistrar;
+    private JButton btnActualizar;
+    private JButton btnEliminar;
+    private JButton btnLimpiar;
+
     private int idSeleccionado = 0;
+    private boolean trabajando = false;
 
     public FrmCategorias() {
         setTitle("Administración de categorías - PlayerOne");
@@ -45,7 +48,7 @@ public class FrmCategorias extends JFrame {
         txtBuscar = new JTextField(20);
         superior.add(txtBuscar);
 
-        JButton btnBuscar = new JButton("Buscar");
+        btnBuscar = new JButton("Buscar");
         btnBuscar.addActionListener(e -> cargarCategorias());
         superior.add(btnBuscar);
 
@@ -61,6 +64,7 @@ public class FrmCategorias extends JFrame {
 
         tabla = new JTable(modelo);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
         tabla.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 seleccionarCategoria();
@@ -89,10 +93,10 @@ public class FrmCategorias extends JFrame {
 
         JPanel botones = new JPanel(new FlowLayout());
 
-        JButton btnRegistrar = new JButton("Registrar");
-        JButton btnActualizar = new JButton("Modificar");
-        JButton btnEliminar = new JButton("Eliminar");
-        JButton btnLimpiar = new JButton("Limpiar");
+        btnRegistrar = new JButton("Registrar");
+        btnActualizar = new JButton("Modificar");
+        btnEliminar = new JButton("Eliminar");
+        btnLimpiar = new JButton("Limpiar");
 
         btnRegistrar.addActionListener(e -> registrar());
         btnActualizar.addActionListener(e -> actualizar());
@@ -109,37 +113,86 @@ public class FrmCategorias extends JFrame {
         add(inferior, BorderLayout.SOUTH);
     }
 
-    private void cargarCategorias() {
-        try {
-            modelo.setRowCount(0);
-
-            List<Categoria> categorias =
-                    servicio.listarOBuscar(txtBuscar.getText());
-
-            for (Categoria c : categorias) {
-                modelo.addRow(new Object[]{
-                    c.getIdCategoria(),
-                    c.getNombre(),
-                    c.getDescripcion(),
-                    c.isActivo() ? "Sí" : "No"
-                });
-            }
-
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this,
-                    "Error al cargar categorías: " + e.getMessage());
-        }
+    private void cambiarEstadoBotones(boolean habilitados) {
+        btnBuscar.setEnabled(habilitados);
+        btnRegistrar.setEnabled(habilitados);
+        btnActualizar.setEnabled(habilitados);
+        btnEliminar.setEnabled(habilitados);
+        btnLimpiar.setEnabled(habilitados);
     }
+
+   
+private void cargarCategorias() {
+    if (trabajando) {
+        return;
+    }
+
+    trabajando = true;
+    cambiarEstadoBotones(false);
+
+    String filtro = txtBuscar.getText();
+
+    SwingWorker<List<Categoria>, Void> worker =
+            new SwingWorker<List<Categoria>, Void>() {
+
+        @Override
+        protected List<Categoria> doInBackground() throws Exception {
+            return servicio.listarOBuscar(filtro);
+        }
+
+        @Override
+        protected void done() {
+            try {
+                List<Categoria> categorias = get();
+
+                modelo.setRowCount(0);
+
+                for (Categoria c : categorias) {
+                    modelo.addRow(new Object[]{
+                        c.getIdCategoria(),
+                        c.getNombre(),
+                        c.getDescripcion(),
+                        c.isActivo() ? "Sí" : "No"
+                    });
+                }
+
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                ex.printStackTrace();
+                JOptionPane.showMessageDialog(
+                        FrmCategorias.this,
+                        "No fue posible cargar las categorías"
+                );
+
+            } catch (ExecutionException ex) {
+                ex.getCause().printStackTrace();
+                JOptionPane.showMessageDialog(
+                        FrmCategorias.this,
+                        "No fue posible cargar las categorías"
+                );
+
+            } finally {
+                trabajando = false;
+                cambiarEstadoBotones(true);
+            }
+        }
+    };
+
+    worker.execute();
+}
+
 
     private void seleccionarCategoria() {
         int fila = tabla.getSelectedRow();
 
         if (fila >= 0) {
             idSeleccionado = (int) modelo.getValueAt(fila, 0);
+
             txtNombre.setText(
                     String.valueOf(modelo.getValueAt(fila, 1)));
 
             Object descripcion = modelo.getValueAt(fila, 2);
+
             txtDescripcion.setText(
                     descripcion == null ? "" : descripcion.toString());
 
@@ -156,77 +209,143 @@ public class FrmCategorias extends JFrame {
         return c;
     }
 
-    private void registrar() {
-        try {
-            servicio.insertar(obtenerDatos());
-            JOptionPane.showMessageDialog(this,
-                    "Categoría registrada correctamente.");
-            limpiar();
-            cargarCategorias();
+    private void mostrarError(Exception ex) {
+        Throwable causa = ex;
 
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(), "Error",
-                    JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void actualizar() {
-        if (idSeleccionado <= 0) {
-            JOptionPane.showMessageDialog(this,
-                    "Seleccione una categoría de la tabla.");
-            return;
+        if (ex instanceof ExecutionException && ex.getCause() != null) {
+            causa = ex.getCause();
         }
 
-        try {
-            Categoria c = obtenerDatos();
-            c.setIdCategoria(idSeleccionado);
+        String mensaje = causa.getMessage();
 
-            servicio.actualizar(c);
-
-            JOptionPane.showMessageDialog(this,
-                    "Categoría actualizada correctamente.");
-
-            limpiar();
-            cargarCategorias();
-
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(), "Error",
-                    JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void eliminar() {
-        if (idSeleccionado <= 0) {
-            JOptionPane.showMessageDialog(this,
-                    "Seleccione una categoría de la tabla.");
-            return;
+        if (mensaje == null || mensaje.trim().isEmpty()) {
+            mensaje = "No fue posible realizar la operación.";
         }
 
-        int confirmacion = JOptionPane.showConfirmDialog(
+        JOptionPane.showMessageDialog(
                 this,
-                "¿Está seguro de eliminar esta categoría?",
-                "Confirmar eliminación",
-                JOptionPane.YES_NO_OPTION);
-
-        if (confirmacion == JOptionPane.YES_OPTION) {
-            try {
-                servicio.eliminar(idSeleccionado);
-
-                JOptionPane.showMessageDialog(this,
-                        "Categoría eliminada correctamente.");
-
-                limpiar();
-                cargarCategorias();
-
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(this,
-                        e.getMessage(), "Error",
-                        JOptionPane.ERROR_MESSAGE);
-            }
-        }
+                mensaje,
+                "Error",
+                JOptionPane.ERROR_MESSAGE
+        );
     }
+
+    private void ejecutarOperacion(
+            String mensajeExito,
+            RunnableOperacion operacion,
+            boolean limpiarDespues) {
+
+        if (trabajando) {
+            return;
+        }
+
+        trabajando = true;
+        cambiarEstadoBotones(false);
+
+        SwingWorker<Void, Void> trabajador =
+                new SwingWorker<Void, Void>() {
+
+            @Override
+            protected Void doInBackground() throws Exception {
+                operacion.ejecutar();
+                return null;
+            }
+
+@Override
+protected void done() {
+    boolean recargar = false;
+
+    try {
+        get();
+
+        JOptionPane.showMessageDialog(
+                FrmCategorias.this,
+                mensajeExito
+        );
+
+        if (limpiarDespues) {
+            limpiar();
+        }
+
+        recargar = true;
+
+    } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+        mostrarError(ex);
+
+    } catch (ExecutionException ex) {
+        mostrarError(ex);
+
+    } finally {
+        trabajando = false;
+        cambiarEstadoBotones(true);
+    }
+
+    if (recargar) {
+        cargarCategorias();
+    }
+}
+
+        };
+
+        trabajador.execute();
+    }
+
+    
+private void registrar() {
+    Categoria categoria = obtenerDatos();
+
+    ejecutarOperacion(
+            "Categoría registrada correctamente.",
+            () -> servicio.insertar(categoria),
+            true
+    );
+}
+
+  
+private void actualizar() {
+    if (idSeleccionado <= 0) {
+        JOptionPane.showMessageDialog(this,
+                "Seleccione una categoría de la tabla.");
+        return;
+    }
+
+    Categoria categoria = obtenerDatos();
+    categoria.setIdCategoria(idSeleccionado);
+
+    ejecutarOperacion(
+            "Categoría actualizada correctamente.",
+            () -> servicio.actualizar(categoria),
+            true
+    );
+}
+
+
+  
+private void eliminar() {
+    if (idSeleccionado <= 0) {
+        JOptionPane.showMessageDialog(this,
+                "Seleccione una categoría de la tabla.");
+        return;
+    }
+
+    int confirmacion = JOptionPane.showConfirmDialog(
+            this,
+            "¿Está seguro de eliminar esta categoría?",
+            "Confirmar eliminación",
+            JOptionPane.YES_NO_OPTION);
+
+    if (confirmacion == JOptionPane.YES_OPTION) {
+        int id = idSeleccionado;
+
+        ejecutarOperacion(
+                "Categoría eliminada correctamente.",
+                () -> servicio.eliminar(id),
+                true
+        );
+    }
+}
+
 
     private void limpiar() {
         idSeleccionado = 0;
@@ -234,5 +353,10 @@ public class FrmCategorias extends JFrame {
         txtNombre.setText("");
         txtDescripcion.setText("");
         chkActivo.setSelected(true);
+    }
+
+    @FunctionalInterface
+    private interface RunnableOperacion {
+        void ejecutar() throws Exception;
     }
 }

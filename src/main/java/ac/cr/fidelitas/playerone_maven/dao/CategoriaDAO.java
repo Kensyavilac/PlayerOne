@@ -1,12 +1,13 @@
+
 package ac.cr.fidelitas.playerone_maven.dao;
 
 import ac.cr.fidelitas.playerone_maven.conexion.Conexion;
 import ac.cr.fidelitas.playerone_maven.dominio.Categoria;
+import ac.cr.fidelitas.playerone_maven.excepciones.NombreDuplicadoException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,7 +43,9 @@ public class CategoriaDAO {
         return lista;
     }
 
-    public void insertar(Categoria c) throws SQLException {
+    public void insertar(Categoria c)
+            throws SQLException, NombreDuplicadoException {
+
         String sql = "INSERT INTO categorias (nombre, descripcion, activo) VALUES (?, ?, ?)";
 
         try (Connection conn = Conexion.getConexion();
@@ -52,10 +55,20 @@ public class CategoriaDAO {
             ps.setString(2, c.getDescripcion());
             ps.setBoolean(3, c.isActivo());
             ps.executeUpdate();
+
+        } catch (SQLException ex) {
+            if (ex.getErrorCode() == 1062) {
+                throw new NombreDuplicadoException(
+                    "Ya existe una categoría con ese nombre"
+                );
+            }
+            throw ex;
         }
     }
 
-    public void actualizar(Categoria c) throws SQLException {
+    public void actualizar(Categoria c)
+            throws SQLException, NombreDuplicadoException {
+
         String sql = "UPDATE categorias SET nombre = ?, descripcion = ?, activo = ? WHERE id_categoria = ?";
 
         try (Connection conn = Conexion.getConexion();
@@ -66,20 +79,32 @@ public class CategoriaDAO {
             ps.setBoolean(3, c.isActivo());
             ps.setInt(4, c.getIdCategoria());
             ps.executeUpdate();
+
+        } catch (SQLException ex) {
+            if (ex.getErrorCode() == 1062) {
+                throw new NombreDuplicadoException(
+                    "Ya existe una categoría con ese nombre"
+                );
+            }
+            throw ex;
         }
     }
 
     public void eliminar(int idCategoria) throws SQLException {
         String sql = "DELETE FROM categorias WHERE id_categoria = ?";
+
         if (idCategoria <= 0) {
             throw new IllegalArgumentException(
-                    "El identificador de la categoría no es válido.");
+                "El identificador de la categoría no es válido."
+            );
         }
+
         try (Connection conn = Conexion.getConexion();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setInt(1, idCategoria);
             ps.executeUpdate();
+
         } catch (SQLException ex) {
             if (ex.getErrorCode() == 1451) {
                 throw new SQLException(
