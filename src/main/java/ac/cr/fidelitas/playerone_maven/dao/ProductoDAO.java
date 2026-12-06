@@ -2,6 +2,7 @@ package ac.cr.fidelitas.playerone_maven.dao;
 
 import ac.cr.fidelitas.playerone_maven.conexion.Conexion;
 import ac.cr.fidelitas.playerone_maven.dominio.Producto;
+import ac.cr.fidelitas.playerone_maven.excepciones.CodigoDuplicadoException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -50,7 +51,7 @@ public class ProductoDAO {
         return lista;
     }
 
-    public void insertar(Producto p) throws SQLException {
+    public void insertar(Producto p) throws SQLException, CodigoDuplicadoException {
         String sql = "INSERT INTO productos (codigo, nombre, precio, stock, id_categoria, activo) VALUES (?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = Conexion.getConexion();
@@ -63,10 +64,15 @@ public class ProductoDAO {
             ps.setInt(5, p.getIdCategoria());
             ps.setBoolean(6, p.isActivo());
             ps.executeUpdate();
+        } catch (SQLException ex) {
+            if (ex.getErrorCode() == 1062) {
+                throw new CodigoDuplicadoException("Ya existe un producto con ese código");
+            }
+            throw ex;
         }
     }
 
-    public void actualizar(Producto p) throws SQLException {
+    public void actualizar(Producto p) throws SQLException, CodigoDuplicadoException {
         String sql = "UPDATE productos SET codigo = ?, nombre = ?, precio = ?, stock = ?, id_categoria = ?, activo = ? "
                    + "WHERE id_producto = ?";
 
@@ -81,6 +87,11 @@ public class ProductoDAO {
             ps.setBoolean(6, p.isActivo());
             ps.setInt(7, p.getIdProducto());
             ps.executeUpdate();
+        } catch (SQLException ex) {
+            if (ex.getErrorCode() == 1062) {
+                throw new CodigoDuplicadoException("Ya existe un producto con ese código");
+            }
+            throw ex;
         }
     }
 

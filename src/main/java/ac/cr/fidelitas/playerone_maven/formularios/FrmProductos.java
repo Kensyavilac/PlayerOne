@@ -1,20 +1,21 @@
 /*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+- Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+- Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 
 package ac.cr.fidelitas.playerone_maven.formularios;
 
 import ac.cr.fidelitas.playerone_maven.dominio.Producto;
 import ac.cr.fidelitas.playerone_maven.dominio.Categoria;
+import ac.cr.fidelitas.playerone_maven.excepciones.CodigoDuplicadoException;
 import ac.cr.fidelitas.playerone_maven.servicios.ProductoServicio;
 import ac.cr.fidelitas.playerone_maven.servicios.CategoriaServicio;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 
 public class FrmProductos extends JFrame {
 
@@ -35,6 +36,12 @@ public class FrmProductos extends JFrame {
 
     private JComboBox<Categoria> cmbCategoria;
     private JCheckBox chkActivo;
+
+    private JButton btnBuscar;
+    private JButton btnRegistrar;
+    private JButton btnActualizar;
+    private JButton btnEliminar;
+    private JButton btnLimpiar;
 
     private int idSeleccionado = 0;
 
@@ -61,7 +68,7 @@ public class FrmProductos extends JFrame {
         txtBuscar = new JTextField(25);
         panelBuscar.add(txtBuscar);
 
-        JButton btnBuscar = new JButton("Buscar");
+        btnBuscar = new JButton("Buscar");
         btnBuscar.addActionListener(e -> cargarProductos());
 
         panelBuscar.add(btnBuscar);
@@ -127,10 +134,10 @@ public class FrmProductos extends JFrame {
         // Botones
         JPanel botones = new JPanel(new FlowLayout());
 
-        JButton btnRegistrar = new JButton("Registrar");
-        JButton btnActualizar = new JButton("Modificar");
-        JButton btnEliminar = new JButton("Eliminar");
-        JButton btnLimpiar = new JButton("Limpiar");
+        btnRegistrar = new JButton("Registrar");
+        btnActualizar = new JButton("Modificar");
+        btnEliminar = new JButton("Eliminar");
+        btnLimpiar = new JButton("Limpiar");
 
         btnRegistrar.addActionListener(e -> registrar());
         btnActualizar.addActionListener(e -> actualizar());
@@ -148,50 +155,82 @@ public class FrmProductos extends JFrame {
     }
 
     private void cargarCategorias() {
+        cmbCategoria.setEnabled(false);
 
-        try {
-            cmbCategoria.removeAllItems();
-
-            List<Categoria> categorias =
-                    categoriaServicio.listarOBuscar("");
-
-            for (Categoria categoria : categorias) {
-                if (categoria.isActivo()) {
-                    cmbCategoria.addItem(categoria);
-                }
+        SwingWorker<List<Categoria>, Void> worker = new SwingWorker<>() {
+            @Override
+            protected List<Categoria> doInBackground() throws Exception {
+                return categoriaServicio.listarOBuscar("");
             }
 
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this,
-                    "Error al cargar categorías: " + e.getMessage());
-        }
+            @Override
+            protected void done() {
+                try {
+                    List<Categoria> categorias = get();
+                    cmbCategoria.removeAllItems();
+                    for (Categoria categoria : categorias) {
+                        if (categoria.isActivo()) {
+                            cmbCategoria.addItem(categoria);
+                        }
+                    }
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    JOptionPane.showMessageDialog(
+                            FrmProductos.this,
+                            "No fue posible cargar las categorías",
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                } finally {
+                    cmbCategoria.setEnabled(true);
+                }
+            }
+        };
+
+        worker.execute();
     }
 
     private void cargarProductos() {
+        final String filtro = txtBuscar.getText();
+        btnBuscar.setEnabled(false);
 
-        try {
-            modelo.setRowCount(0);
-
-            List<Producto> productos =
-                    productoServicio.listarOBuscar(txtBuscar.getText());
-
-            for (Producto p : productos) {
-
-                modelo.addRow(new Object[]{
-                    p.getIdProducto(),
-                    p.getCodigo(),
-                    p.getNombre(),
-                    p.getPrecio(),
-                    p.getStock(),
-                    p.getNombreCategoria(),
-                    p.isActivo() ? "Sí" : "No"
-                });
+        SwingWorker<List<Producto>, Void> worker = new SwingWorker<>() {
+            @Override
+            protected List<Producto> doInBackground() throws Exception {
+                return productoServicio.listarOBuscar(filtro);
             }
 
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this,
-                    "Error al cargar productos: " + e.getMessage());
-        }
+            @Override
+            protected void done() {
+                try {
+                    List<Producto> productos = get();
+                    modelo.setRowCount(0);
+                    for (Producto p : productos) {
+                        modelo.addRow(new Object[]{
+                            p.getIdProducto(),
+                            p.getCodigo(),
+                            p.getNombre(),
+                            p.getPrecio(),
+                            p.getStock(),
+                            p.getNombreCategoria(),
+                            p.isActivo() ? "Sí" : "No"
+                        });
+                    }
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    JOptionPane.showMessageDialog(
+                            FrmProductos.this,
+                            "No fue posible cargar los productos",
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                } finally {
+                    btnBuscar.setEnabled(true);
+                }
+            }
+        };
+
+        worker.execute();
     }
 
     private void seleccionarProducto() {
@@ -266,22 +305,73 @@ public class FrmProductos extends JFrame {
     }
 
     private void registrar() {
-
+        final Producto nuevoProducto;
         try {
-            productoServicio.insertar(obtenerDatos());
-
-            JOptionPane.showMessageDialog(this,
-                    "Producto registrado correctamente.");
-
-            limpiar();
-            cargarProductos();
-
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE);
+            nuevoProducto = obtenerDatos();
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Validación",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
         }
+
+        btnRegistrar.setEnabled(false);
+
+        SwingWorker<Void, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                productoServicio.insertar(nuevoProducto);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(
+                            FrmProductos.this,
+                            "Producto registrado correctamente.",
+                            "Éxito",
+                            JOptionPane.INFORMATION_MESSAGE
+                    );
+                    limpiar();
+                    cargarProductos();
+                } catch (ExecutionException ex) {
+                    Throwable causa = ex.getCause();
+                    if (causa instanceof CodigoDuplicadoException) {
+                        JOptionPane.showMessageDialog(
+                                FrmProductos.this,
+                                causa.getMessage(),
+                                "Código duplicado",
+                                JOptionPane.WARNING_MESSAGE
+                        );
+                    } else if (causa != null) {
+                        causa.printStackTrace();
+                        JOptionPane.showMessageDialog(
+                                FrmProductos.this,
+                                causa.getMessage() != null ? causa.getMessage() : "No fue posible registrar el producto.",
+                                "Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    }
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    JOptionPane.showMessageDialog(
+                            FrmProductos.this,
+                            "No fue posible registrar el producto.",
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                } finally {
+                    btnRegistrar.setEnabled(true);
+                }
+            }
+        };
+
+        worker.execute();
     }
 
     private void actualizar() {
@@ -292,24 +382,74 @@ public class FrmProductos extends JFrame {
             return;
         }
 
+        final Producto productoEditado;
         try {
-            Producto p = obtenerDatos();
-            p.setIdProducto(idSeleccionado);
-
-            productoServicio.actualizar(p);
-
-            JOptionPane.showMessageDialog(this,
-                    "Producto actualizado correctamente.");
-
-            limpiar();
-            cargarProductos();
-
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE);
+            productoEditado = obtenerDatos();
+            productoEditado.setIdProducto(idSeleccionado);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Validación",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
         }
+
+        btnActualizar.setEnabled(false);
+
+        SwingWorker<Void, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                productoServicio.actualizar(productoEditado);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(
+                            FrmProductos.this,
+                            "Producto actualizado correctamente.",
+                            "Éxito",
+                            JOptionPane.INFORMATION_MESSAGE
+                    );
+                    limpiar();
+                    cargarProductos();
+                } catch (ExecutionException ex) {
+                    Throwable causa = ex.getCause();
+                    if (causa instanceof CodigoDuplicadoException) {
+                        JOptionPane.showMessageDialog(
+                                FrmProductos.this,
+                                causa.getMessage(),
+                                "Código duplicado",
+                                JOptionPane.WARNING_MESSAGE
+                        );
+                    } else if (causa != null) {
+                        causa.printStackTrace();
+                        JOptionPane.showMessageDialog(
+                                FrmProductos.this,
+                                causa.getMessage() != null ? causa.getMessage() : "No fue posible actualizar el producto.",
+                                "Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    }
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    JOptionPane.showMessageDialog(
+                            FrmProductos.this,
+                            "No fue posible actualizar el producto.",
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                } finally {
+                    btnActualizar.setEnabled(true);
+                }
+            }
+        };
+
+        worker.execute();
     }
 
     private void eliminar() {
@@ -327,22 +467,54 @@ public class FrmProductos extends JFrame {
                 JOptionPane.YES_NO_OPTION);
 
         if (confirmacion == JOptionPane.YES_OPTION) {
+            final int idAEliminar = idSeleccionado;
+            btnEliminar.setEnabled(false);
 
-            try {
-                productoServicio.eliminar(idSeleccionado);
+            SwingWorker<Void, Void> worker = new SwingWorker<>() {
+                @Override
+                protected Void doInBackground() throws Exception {
+                    productoServicio.eliminar(idAEliminar);
+                    return null;
+                }
 
-                JOptionPane.showMessageDialog(this,
-                        "Producto eliminado correctamente.");
+                @Override
+                protected void done() {
+                    try {
+                        get();
+                        JOptionPane.showMessageDialog(
+                                FrmProductos.this,
+                                "Producto eliminado correctamente.",
+                                "Éxito",
+                                JOptionPane.INFORMATION_MESSAGE
+                        );
+                        limpiar();
+                        cargarProductos();
+                    } catch (ExecutionException ex) {
+                        Throwable causa = ex.getCause();
+                        if (causa != null) {
+                            causa.printStackTrace();
+                            JOptionPane.showMessageDialog(
+                                    FrmProductos.this,
+                                    causa.getMessage() != null ? causa.getMessage() : "No fue posible eliminar el producto.",
+                                    "Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                        }
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        JOptionPane.showMessageDialog(
+                                FrmProductos.this,
+                                "No fue posible eliminar el producto.",
+                                "Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    } finally {
+                        btnEliminar.setEnabled(true);
+                    }
+                }
+            };
 
-                limpiar();
-                cargarProductos();
-
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(this,
-                        e.getMessage(),
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE);
-            }
+            worker.execute();
         }
     }
 
@@ -364,4 +536,3 @@ public class FrmProductos extends JFrame {
         chkActivo.setSelected(true);
     }
 }
-

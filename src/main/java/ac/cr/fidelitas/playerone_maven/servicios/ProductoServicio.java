@@ -1,12 +1,13 @@
 /*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+- Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+- Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 
 package ac.cr.fidelitas.playerone_maven.servicios;
 
 import ac.cr.fidelitas.playerone_maven.dao.ProductoDAO;
 import ac.cr.fidelitas.playerone_maven.dominio.Producto;
+import ac.cr.fidelitas.playerone_maven.excepciones.CodigoDuplicadoException;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -19,7 +20,7 @@ public class ProductoServicio {
         return productoDAO.listarOBuscar(filtro);
     }
 
-    public void insertar(Producto producto) throws SQLException {
+    public void insertar(Producto producto) throws SQLException, CodigoDuplicadoException {
         validar(producto);
 
         producto.setCodigo(producto.getCodigo().trim());
@@ -28,7 +29,7 @@ public class ProductoServicio {
         productoDAO.insertar(producto);
     }
 
-    public void actualizar(Producto producto) throws SQLException {
+    public void actualizar(Producto producto) throws SQLException, CodigoDuplicadoException {
 
         if (producto == null || producto.getIdProducto() <= 0) {
             throw new IllegalArgumentException(
@@ -98,4 +99,3 @@ public class ProductoServicio {
         }
     }
 }
-
